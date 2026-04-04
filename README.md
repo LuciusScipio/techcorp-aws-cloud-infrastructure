@@ -1,5 +1,3 @@
----
-
 # TechCorp Cloud Infrastructure Deployment(AWS)
 
 ## Project Overview
