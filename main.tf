@@ -204,11 +204,56 @@ resource "aws_security_group" "db_sg" {
   }
 }
 
+# --- IAM Roles for EC2 ---
+# Create the IAM Role for EC2
+resource "aws_iam_role" "bastion_role" {
+  name = "techcorp-bastion-role"
+
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Action = "sts:AssumeRole"
+        Effect = "Allow"
+        Principal = {
+          Service = "https://amazonaws.com"
+        }
+      }
+    ]
+  })
+}
+
+# Attach permission to read your Secrets Manager secret
+resource "aws_iam_role_policy" "bastion_secrets_policy" {
+  name = "techcorp-bastion-secrets-policy"
+  role = aws_iam_role.bastion_role.id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect   = "Allow"
+        Action   = "secretsmanager:GetSecretValue"
+        Resource = "arn:aws:secretsmanager:REGION:ACCOUNT_ID:secret:techcorp/webserver/credentials-*"
+      }
+    ]
+  })
+}
+
+# Wrap the Role in an Instance Profile (Required for EC2)
+resource "aws_iam_instance_profile" "bastion_profile" {
+  name = "techcorp-bastion-profile"
+  role = aws_iam_role.bastion_role.name
+}
+
+
+
 # --- EC2 Instances ---
 resource "aws_instance" "bastion" {
   ami           = data.aws_ami.amazon_linux_2.id
   instance_type = "t3.micro"
   subnet_id     = aws_subnet.public_1.id
+  iam_instance_profile   = aws_iam_instance_profile.bastion_profile.name
   key_name      = var.key_name
   vpc_security_group_ids = [aws_security_group.bastion_sg.id]
   tags          = { Name = "techcorp-bastion" }
